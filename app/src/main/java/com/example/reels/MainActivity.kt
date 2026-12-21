@@ -1,6 +1,7 @@
 package com.example.reels
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
@@ -10,10 +11,9 @@ import android.view.WindowManager
 import android.webkit.*
 import android.widget.FrameLayout
 import android.widget.ProgressBar
-import androidx.activity.ComponentActivity
 import java.io.ByteArrayInputStream
 
-class MainActivity : ComponentActivity() {
+class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private lateinit var rootContainer: FrameLayout
@@ -64,7 +64,6 @@ class MainActivity : ComponentActivity() {
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                // Pretend to be standard Chrome so Cloudflare/anti-bot doesn't block WebView
                 userAgentString = "Mozilla/5.0 (Linux; Android 13; AFTMM) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
             }
 
@@ -80,7 +79,6 @@ class MainActivity : ComponentActivity() {
                     request: WebResourceRequest?
                 ): Boolean {
                     val host = request?.url?.host?.lowercase() ?: return false
-                    // Allow reels.cc, 7reels.cc, and any subdomains
                     return !allowedDomains.any { host == it || host.endsWith(".$it") }
                 }
 
