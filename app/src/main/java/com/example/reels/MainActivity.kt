@@ -1,27 +1,16 @@
 package com.example.reels
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.webkit.*
 import android.widget.FrameLayout
 import android.widget.ProgressBar
-import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
-import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,66 +19,31 @@ import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var root: FrameLayout
     private lateinit var webView: WebView
-    private lateinit var progressBar: ProgressBar
+    private lateinit var rootContainer: FrameLayout
     private lateinit var fullscreenContainer: FrameLayout
-
+    private lateinit var progressBar: ProgressBar
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
-    companion object {
-        private const val START_URL = "https://7reels.cc"
-        private const val BG = "#111111"
-        private const val USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 13; AFTMM) AppleWebKit/537.36 " +
-            "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+    private val allowedDomains = listOf("reels.cc", "7reels.cc")
 
-        // Hosts (and all their subdomains) allowed to navigate in the main frame.
-        private val ALLOWED_HOSTS = listOf(
-            "7reels.cc", "reels.cc", "cloudflare.com", "challenges.cloudflare.com"
-        )
+    private val adHosts = listOf(
+        "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+        "popads.net", "popcash.net", "adsterra.com", "exoclick.com",
+        "propellerads.com", "juicyads.com", "trafficjunky.com", "adnxs.com",
+        "outbrain.com", "taboola.com", "mgid.com", "revcontent.com",
+        "onclickads.net", "hilltopads.net", "richpush.co", "pushame.com"
+    )
 
-        // Ad / tracker domains blocked in shouldInterceptRequest (suffix match).
-        private val BLOCKED_HOSTS = setOf(
-            "doubleclick.net", "googlesyndication.com", "googleadservices.com",
-            "google-analytics.com", "googletagmanager.com", "googletagservices.com",
-            "adservice.google.com", "adnxs.com", "adsrvr.org", "taboola.com",
-            "outbrain.com", "popads.net", "popcash.net", "propellerads.com",
-            "onclickads.net", "exoclick.com", "exosrv.com", "juicyads.com",
-            "trafficjunky.net", "trafficfactory.biz", "adsterra.com",
-            "highperformanceformat.com", "profitablecpmrate.com", "revenuecpmgate.com",
-            "clickadu.com", "hilltopads.net", "mgid.com", "histats.com",
-            "mc.yandex.ru", "scorecardresearch.com", "hotjar.com",
-            "amazon-adsystem.com", "criteo.com", "pubmatic.com", "rubiconproject.com",
-            "openx.net", "smartadserver.com", "bidvertiser.com", "adcash.com",
-            "a-ads.com", "ad-maven.com", "admaven.com", "clksite.com"
-        )
-    }
-
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // Dark root so the screen never looks like a dead black screen
-        root = FrameLayout(this).apply {
-            setBackgroundColor(Color.parseColor(BG))
-        }
-
-        webView = WebView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(Color.parseColor(BG))
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
-            isFocusable = true
-            isFocusableInTouchMode = true
-        }
-
-        progressBar = ProgressBar(this).apply {
-            isIndeterminate = true
-            layoutParams = FrameLayout.LayoutParams(140, 140, Gravity.CENTER)
+        rootContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#111111"))
         }
 
         fullscreenContainer = FrameLayout(this).apply {
@@ -97,182 +51,209 @@ class MainActivity : AppCompatActivity() {
             visibility = View.GONE
         }
 
-        root.addView(webView)
-        root.addView(progressBar)
-        root.addView(
+        progressBar = ProgressBar(this).apply {
+            isIndeterminate = true
+        }
+
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.parseColor("#111111"))
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            isFocusable = true
+            isFocusableInTouchMode = true
+
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+                mediaPlaybackRequiresUserGesture = false
+                allowFileAccess = false
+                allowContentAccess = false
+                setSupportMultipleWindows(false)
+                javaScriptCanOpenWindowsAutomatically = false
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                userAgentString = "Mozilla/5.0 (Linux; Android 13; AFTMM) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+            }
+
+            webViewClient = object : WebViewClient() {
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    val host = request?.url?.host?.lowercase() ?: return false
+                    return !allowedDomains.any { host == it || host.endsWith(".$it") }
+                }
+
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    val host = request?.url?.host?.lowercase()
+                        ?: return super.shouldInterceptRequest(view, request)
+
+                    if (adHosts.any { host == it || host.endsWith(".$it") }) {
+                        return WebResourceResponse(
+                            "text/plain",
+                            "UTF-8",
+                            ByteArrayInputStream(ByteArray(0))
+                        )
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    progressBar.visibility = View.GONE
+                    injectTvUiEnhancements(view)
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
+                    if (customView != null) {
+                        hideCustomView()
+                        return
+                    }
+                    customView = view
+                    customViewCallback = callback
+                    fullscreenContainer.addView(
+                        view,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    fullscreenContainer.visibility = View.VISIBLE
+                    webView.visibility = View.GONE
+                    toggleImmersiveMode(true)
+                }
+
+                override fun onHideCustomView() {
+                    hideCustomView()
+                }
+            }
+        }
+
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
+
+        rootContainer.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        rootContainer.addView(
             fullscreenContainer,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
-        setContentView(root)
+        rootContainer.addView(
+            progressBar,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        setContentView(rootContainer)
 
-        setupWebView()
-        setupBackHandling()
-
-        webView.requestFocus()
-        webView.loadUrl(START_URL)
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        val settings = webView.settings
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.databaseEnabled = true
-        settings.userAgentString = USER_AGENT
-        settings.mediaPlaybackRequiresUserGesture = false
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-        settings.loadWithOverviewMode = true
-        settings.useWideViewPort = true
-        settings.javaScriptCanOpenWindowsAutomatically = false
-        settings.setSupportMultipleWindows(false)
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
-
-        // Cookies: set OUTSIDE any WebView.apply { } block, using the webView field
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
-
-        webView.webViewClient = object : WebViewClient() {
-
-            override fun shouldOverrideUrlLoading(
-                view: WebView,
-                request: WebResourceRequest
-            ): Boolean {
-                val uri = request.url
-                val scheme = uri.scheme?.lowercase()
-                // Block intent:, market:, etc.
-                if (scheme != "http" && scheme != "https") return true
-                // true = block, false = let WebView load it
-                return !isAllowedHost(uri.host)
-            }
-
-            override fun shouldInterceptRequest(
-                view: WebView,
-                request: WebResourceRequest
-            ): WebResourceResponse? {
-                val host = request.url.host?.lowercase() ?: return null
-                if (isBlockedHost(host)) {
-                    return WebResourceResponse(
-                        "text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))
-                    )
-                }
-                return super.shouldInterceptRequest(view, request)
-            }
-
-            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-                progressBar.visibility = View.VISIBLE
-            }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                progressBar.visibility = View.GONE
-                view.evaluateJavascript(INJECT_JS, null)
-            }
-
-            @RequiresApi(Build.VERSION_CODES.M)
-            override fun onReceivedError(
-                view: WebView,
-                request: WebResourceRequest,
-                error: WebResourceError
-            ) {
-                if (request.isForMainFrame) {
-                    progressBar.visibility = View.GONE
-                    Toast.makeText(
-                        this@MainActivity,
-                        "Failed to load: ${error.description}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-
-        webView.webChromeClient = object : WebChromeClient() {
-
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                if (newProgress >= 100) progressBar.visibility = View.GONE
-            }
-
-            // Block window.open pop-ups entirely
-            override fun onCreateWindow(
-                view: WebView,
-                isDialog: Boolean,
-                isUserGesture: Boolean,
-                resultMsg: android.os.Message?
-            ): Boolean = false
-
-            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                if (customView != null) {
-                    callback.onCustomViewHidden()
-                    return
-                }
-                customView = view
-                customViewCallback = callback
-                fullscreenContainer.addView(
-                    view,
-                    FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                )
-                fullscreenContainer.visibility = View.VISIBLE
-                webView.visibility = View.GONE
-                setImmersive(true)
-            }
-
-            override fun onHideCustomView() {
-                hideCustomView()
-            }
-        }
+        webView.loadUrl("https://7reels.cc")
     }
 
     private fun hideCustomView() {
-        val view = customView ?: return
-        fullscreenContainer.removeView(view)
+        if (customView == null) return
         fullscreenContainer.visibility = View.GONE
+        fullscreenContainer.removeView(customView)
         customView = null
         customViewCallback?.onCustomViewHidden()
-        customViewCallback = null
         webView.visibility = View.VISIBLE
-        setImmersive(false)
-        webView.requestFocus()
+        toggleImmersiveMode(false)
     }
 
-    private fun setupBackHandling() {
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                when {
-                    customView != null -> hideCustomView()
-                    webView.canGoBack() -> webView.goBack()
-                    else -> {
-                        isEnabled = false
-                        onBackPressedDispatcher.onBackPressed()
-                    }
-                }
-            }
-        })
-    }
-
-    private fun setImmersive(enable: Boolean) {
-        WindowCompat.setDecorFitsSystemWindows(window, !enable)
+    private fun toggleImmersiveMode(immersive: Boolean) {
+        WindowCompat.setDecorFitsSystemWindows(window, !immersive)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (enable) {
+        if (immersive) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
-    private fun isAllowedHost(host: String?): Boolean {
-        val h = host?.lowercase() ?: return false
-        return ALLOWED_HOSTS.any { h == it || h.endsWith(".$it") }
+    private fun injectTvUiEnhancements(view: WebView?) {
+        val css = """
+            ins, [class*="ad-"], [id*="ad-"], [class*="ads-"], [class*="banner-ad"],
+            [class*="popup"], [class*="pop-up"], [class*="overlay-ad"],
+            iframe[src*="ads"], iframe[src*="doubleclick"],
+            canvas {
+                display: none !important;
+                pointer-events: none !important;
+            }
+            body > div[style*="position: fixed"][style*="bottom"],
+            body > a[style*="position: fixed"][style*="bottom"],
+            body > button[style*="position: fixed"][style*="bottom"] {
+                display: none !important;
+            }
+            a:focus, button:focus, input:focus, [tabindex="0"]:focus {
+                outline: 3px solid #22c55e !important;
+                outline-offset: 3px !important;
+                transform: scale(1.05) !important;
+                transition: transform 0.12s ease, outline 0.12s ease !important;
+                z-index: 9999 !important;
+            }
+            ::-webkit-scrollbar { display: none !important; }
+        """.trimIndent().replace("\n", " ")
+
+        val js = """
+            (function() {
+                if (!document.getElementById('tv-ui-style')) {
+                    var style = document.createElement('style');
+                    style.id = 'tv-ui-style';
+                    style.textContent = '$css';
+                    document.head.appendChild(style);
+                }
+                function enhance() {
+                    document.querySelectorAll('a, button, input, [role="button"], [onclick]').forEach(function(el) {
+                        if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+                    });
+                }
+                enhance();
+                new MutationObserver(enhance).observe(document.body, { childList: true, subtree: true });
+                document.addEventListener('focusin', function(e) {
+                    if (e.target && e.target.scrollIntoView) {
+                        e.target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+                    }
+                });
+            })();
+        """.trimIndent()
+
+        view?.evaluateJavascript(js, null)
     }
 
-    private fun isBlockedHost(host: String): Boolean =
-        BLOCKED_HOSTS.any { host == it || host.endsWith(".$it") }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (customView != null) {
+                hideCustomView()
+                return true
+            }
+            if (webView.canGoBack()) {
+                webView.goBack()
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
 
     override fun onResume() {
         super.onResume()
@@ -285,89 +266,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
         super.onDestroy()
     }
 }
-
-// Injected after each page load. Guarded so it only installs once per page.
-private const val INJECT_JS = """
-(function() {
-  if (window.__fsTvInit) { window.__fsTvApply && window.__fsTvApply(); return; }
-  window.__fsTvInit = true;
-
-  var css = [
-    /* hide ads / popups / snow / floating junk */
-    'ins.adsbygoogle, [id^="google_ads"], [class*="advert"], [id*="advert"],',
-    '.ad-banner, .ads, .ad-container, .ad-wrapper, [class*="banner-ad"],',
-    'iframe[src*="doubleclick"], iframe[src*="googlesyndication"],',
-    '[class*="popup"], [id*="popup"], [class*="pop-up"], [class*="modal-ad"],',
-    '[class*="snow"], canvas[id*="snow"], canvas[class*="snow"],',
-    '[class*="floating"], [id*="floating"], [class*="float-icon"], [class*="corner-icon"]',
-    '{ display: none !important; visibility: hidden !important; }',
-
-    /* D-pad focus highlight */
-    'a:focus, button:focus, [tabindex]:focus, input:focus, select:focus,',
-    '[role="button"]:focus, .card:focus, [class*="card"]:focus, [class*="item"]:focus',
-    '{ outline: none !important; border: 3px solid #22c55e !important;',
-    '  box-shadow: 0 0 12px rgba(34,197,94,.7) !important; border-radius: 8px; }'
-  ].join('\n');
-
-  var style = document.createElement('style');
-  style.id = '__fsTvStyle';
-  style.textContent = css;
-  (document.head || document.documentElement).appendChild(style);
-
-  function killFixedCanvases() {
-    document.querySelectorAll('canvas').forEach(function(c) {
-      if (c.closest('video, [class*="player"], [id*="player"]')) return;
-      var s = getComputedStyle(c);
-      if (s.position === 'fixed' || (s.position === 'absolute' && s.pointerEvents === 'none')) {
-        c.style.setProperty('display', 'none', 'important');
-      }
-    });
-  }
-
-  function killFloatingCornerIcons() {
-    document.querySelectorAll('body *').forEach(function(el) {
-      var s = getComputedStyle(el);
-      if (s.position !== 'fixed') return;
-      var r = el.getBoundingClientRect();
-      var small = r.width < 140 && r.height < 140;
-      var corner = (r.left < 40 || window.innerWidth - r.right < 40) &&
-                   (r.top < 40 || window.innerHeight - r.bottom < 200);
-      if (small && corner && !el.closest('video, [class*="player"], nav, header')) {
-        el.style.setProperty('display', 'none', 'important');
-      }
-    });
-  }
-
-  function makeFocusable() {
-    document.querySelectorAll(
-      'a, button, [role="button"], [onclick], [class*="card"], [class*="item"], [class*="poster"], [class*="thumb"]'
-    ).forEach(function(el) {
-      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
-    });
-  }
-
-  window.__fsTvApply = function() {
-    makeFocusable();
-    killFixedCanvases();
-    killFloatingCornerIcons();
-  };
-
-  document.addEventListener('focusin', function(e) {
-    try { e.target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }); } catch (x) {}
-  }, true);
-
-  // Debounced re-apply for dynamically loaded content
-  var t = null;
-  new MutationObserver(function() {
-    clearTimeout(t);
-    t = setTimeout(window.__fsTvApply, 300);
-  }).observe(document.body, { childList: true, subtree: true });
-
-  window.__fsTvApply();
-})();
-"""
