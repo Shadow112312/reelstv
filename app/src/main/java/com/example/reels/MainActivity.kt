@@ -26,7 +26,9 @@ class MainActivity : Activity() {
     private var customView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
 
-    private val allowedDomains = listOf("reels.cc", "7reels.cc")
+    private val allowedDomains = listOf(
+        "reels.cc", "7reels.cc", "cloudflare.com", "challenges.cloudflare.com"
+    )
 
     private val adHosts = listOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com",
@@ -74,7 +76,7 @@ class MainActivity : Activity() {
                 useWideViewPort = true
                 loadWithOverviewMode = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                userAgentString = "Mozilla/5.0 (Linux; Android 13; AFTMM) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+                userAgentString = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
             }
 
             webViewClient = object : WebViewClient() {
@@ -107,6 +109,7 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     progressBar.visibility = View.GONE
+                    CookieManager.getInstance().flush()
                     injectTvUiEnhancements(view)
                 }
             }
@@ -140,6 +143,7 @@ class MainActivity : Activity() {
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
+            flush()
         }
 
         rootContainer.addView(
@@ -261,11 +265,13 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        CookieManager.getInstance().flush()
         webView.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
+        CookieManager.getInstance().flush()
         webView.destroy()
         super.onDestroy()
     }
