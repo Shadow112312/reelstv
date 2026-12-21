@@ -15,6 +15,7 @@ import android.widget.ProgressBar
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
 class MainActivity : Activity() {
@@ -200,7 +201,8 @@ class MainActivity : Activity() {
             ins, [class*="ad-"], [id*="ad-"], [class*="ads-"], [class*="banner-ad"],
             [class*="popup"], [class*="pop-up"], [class*="overlay-ad"],
             iframe[src*="ads"], iframe[src*="doubleclick"],
-            canvas {
+            a[href*="discord"], [class*="discord"], [class*="avatar"], [class*="pfp"],
+            [class*="snow"], [class*="xmas"], [class*="christmas"], [class*="santa"] {
                 display: none !important;
                 pointer-events: none !important;
             }
@@ -217,28 +219,33 @@ class MainActivity : Activity() {
                 z-index: 9999 !important;
             }
             ::-webkit-scrollbar { display: none !important; }
-        """.trimIndent().replace("\n", " ")
+        """.trimIndent()
 
+        val encodedCss = JSONObject.quote(css)
         val js = """
             (function() {
-                if (!document.getElementById('tv-ui-style')) {
-                    var style = document.createElement('style');
+                var style = document.getElementById('tv-ui-style');
+                if (!style) {
+                    style = document.createElement('style');
                     style.id = 'tv-ui-style';
-                    style.textContent = '$css';
                     document.head.appendChild(style);
                 }
+                style.textContent = $encodedCss;
                 function enhance() {
                     document.querySelectorAll('a, button, input, [role="button"], [onclick]').forEach(function(el) {
                         if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
                     });
                 }
                 enhance();
-                new MutationObserver(enhance).observe(document.body, { childList: true, subtree: true });
-                document.addEventListener('focusin', function(e) {
-                    if (e.target && e.target.scrollIntoView) {
-                        e.target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
-                    }
-                });
+                if (!window.__tvObserver) {
+                    window.__tvObserver = new MutationObserver(enhance);
+                    window.__tvObserver.observe(document.body, { childList: true, subtree: true });
+                    document.addEventListener('focusin', function(e) {
+                        if (e.target && e.target.scrollIntoView) {
+                            e.target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+                        }
+                    });
+                }
             })();
         """.trimIndent()
 
