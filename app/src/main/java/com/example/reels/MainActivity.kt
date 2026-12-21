@@ -69,7 +69,7 @@ class MainActivity : Activity() {
 
             CookieManager.getInstance().apply {
                 setAcceptCookie(true)
-                setAcceptThirdPartyCookies(this@apply, true)
+                setAcceptThirdPartyCookies(this@WebView, true)
             }
 
             webViewClient = object : WebViewClient() {
